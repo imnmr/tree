@@ -12,14 +12,13 @@ public class Tree<T> where T : IComparable
 {
     public class Node(int id, T value)
     {
-        public int   Id      = id;
-
-        public T     Value   = value;
-        public string Label  = value?.ToString() ?? "null";   // cached text, shared by every snapshot
-        public int   Height  = 0;
-        public int   Balance = 0;
-        public Node? Right   = null;
-        public Node? Left    = null;
+        public int    Id      = id;
+        public T      Value   = value;
+        public string Label   = value?.ToString() ?? "null";   // cached text, shared by every snapshot
+        public int    Height  = 0;
+        public int    Balance = 0;
+        public Node?  Right   = null;
+        public Node?  Left    = null;
 
         public void SetValue(T newValue)
         {
@@ -37,7 +36,13 @@ public class Tree<T> where T : IComparable
         }
     }
 
-    public enum Traversal { InOrder, PreOrder, PostOrder, LevelOrder }
+    public enum Traversal
+    {
+        InOrder,
+        PreOrder,
+        PostOrder,
+        LevelOrder,
+    }
 
     public Node? Root = null;
     public int   Count { get; private set; }
@@ -51,12 +56,6 @@ public class Tree<T> where T : IComparable
     //  Public operations
     // =========================================================================================
 
-    public void Add(Node node)
-    {
-        // Kept for API compatibility with the original code: inserts an already created node.
-        this.Add(node.Value);
-    }
-
     /// <summary>Insert a value. Returns false if it was already present.</summary>
     public bool Add(T value)
     {
@@ -64,8 +63,10 @@ public class Tree<T> where T : IComparable
 
         if (this.Root == null)
         {
-            this.Root = new Node(this.nextId++, value);
-            this.Count++;
+            this.Root = new Node(this.nextId, value);
+            this.nextId += 1;
+            this.Count  += 1;
+
             this.Emit($"Insert {v}", $"The tree is empty, so {v} becomes the root.", Marks(null, (this.Root, Mark.New)));
             return true;
         }
@@ -88,9 +89,9 @@ public class Tree<T> where T : IComparable
             marks[cur.Id] = Mark.Current;
             path.Add(cur);
 
-            bool goLeft = cmp < 0;
-            var  next   = goLeft ? cur.Left : cur.Right;
-            string side = goLeft ? "left" : "right";
+            bool   goLeft = cmp < 0;
+            var    next   = goLeft ? cur.Left : cur.Right;
+            string side   = goLeft ? "left" : "right";
 
             string text = $"{v} is {(goLeft ? "smaller" : "larger")} than {V(cur)}, so it belongs in the {side} subtree. ";
             text += next == null
@@ -100,9 +101,15 @@ public class Tree<T> where T : IComparable
 
             if (next == null)
             {
-                var node = new Node(this.nextId++, value);
-                if (goLeft) cur.Left = node; else cur.Right = node;
-                this.Count++;
+                var node = new Node(this.nextId, value);
+                this.nextId += 1;
+
+                if (goLeft)
+                    cur.Left = node;
+                else
+                    cur.Right = node;
+
+                this.Count += 1;
 
                 var m = PathMarks(path);
                 m[node.Id] = Mark.New;
@@ -141,7 +148,8 @@ public class Tree<T> where T : IComparable
         while (cur != null)
         {
             int cmp = value.CompareTo(cur.Value);
-            if (cmp == 0) return true;
+            if (cmp == 0)
+                return true;
             cur = cmp < 0 ? cur.Left : cur.Right;
         }
         return false;
@@ -153,7 +161,8 @@ public class Tree<T> where T : IComparable
     /// </summary>
     public bool Modify(T oldValue, T newValue)
     {
-        string o = Fmt(oldValue), n = Fmt(newValue);
+        string o = Fmt(oldValue);
+        string n = Fmt(newValue);
 
         var path = new List<Node>();
         var node = this.FindWithSteps(oldValue, path);
@@ -177,13 +186,24 @@ public class Tree<T> where T : IComparable
         bool seen = false;
         foreach (var x in this.InOrder())
         {
-            if (ReferenceEquals(x, node)) { seen = true; continue; }
-            if (!seen) before = x;
-            else { after = x; break; }
+            if (ReferenceEquals(x, node))
+            {
+                seen = true;
+                continue;
+            }
+
+            if (!seen)
+                before = x;
+            else
+            {
+                after = x;
+                break;
+            }
         }
 
-        bool fits = (before == null || newValue.CompareTo(before.Value) > 0)
-                 && (after  == null || newValue.CompareTo(after.Value)  < 0);
+        bool fits =
+            (before == null || newValue.CompareTo(before.Value) > 0)
+            && (after  == null || newValue.CompareTo(after.Value)  < 0);
 
         string neighbours = $"{(before == null ? "nothing" : V(before))} and {(after == null ? "nothing" : V(after))}";
 
@@ -286,7 +306,12 @@ public class Tree<T> where T : IComparable
         var cur   = this.Root;
         while (cur != null || stack.Count > 0)
         {
-            while (cur != null) { stack.Push(cur); cur = cur.Left; }
+            while (cur != null)
+            {
+                stack.Push(cur);
+                cur = cur.Left;
+            }
+
             cur = stack.Pop();
             yield return cur;
             cur = cur.Right;
@@ -299,7 +324,8 @@ public class Tree<T> where T : IComparable
         var list = new List<NodeSnapshot>(this.Count);
         void Walk(Node? n)
         {
-            if (n == null) return;
+            if (n == null)
+                return;
             list.Add(new NodeSnapshot(n.Id, n.Label, n.Height, n.Balance, n.Left?.Id ?? -1, n.Right?.Id ?? -1));
             Walk(n.Left);
             Walk(n.Right);
@@ -316,14 +342,24 @@ public class Tree<T> where T : IComparable
 
         int Check(Node? n, T? lo, T? hi, bool hasLo, bool hasHi)
         {
-            if (n == null) return -1;
-            if (hasLo && n.Value.CompareTo(lo) <= 0) err = $"{V(n)} violates ordering";
-            if (hasHi && n.Value.CompareTo(hi) >= 0) err = $"{V(n)} violates ordering";
+            if (n == null)
+                return -1;
+
+            if (hasLo && n.Value.CompareTo(lo) <= 0)
+                err = $"{V(n)} violates ordering";
+            if (hasHi && n.Value.CompareTo(hi) >= 0)
+                err = $"{V(n)} violates ordering";
+
             int l = Check(n.Left,  lo, n.Value, hasLo, true);
             int r = Check(n.Right, n.Value, hi, true, hasHi);
-            if (n.Height != 1 + Math.Max(l, r)) err = $"{V(n)} has a stale height";
-            if (n.Balance != l - r)             err = $"{V(n)} has a stale balance";
-            if (Math.Abs(l - r) > 1)            err = $"{V(n)} is unbalanced";
+
+            if (n.Height != 1 + Math.Max(l, r))
+                err = $"{V(n)} has a stale height";
+            if (n.Balance != l - r)
+                err = $"{V(n)} has a stale balance";
+            if (Math.Abs(l - r) > 1)
+                err = $"{V(n)} is unbalanced";
+
             return 1 + Math.Max(l, r);
         }
 
@@ -337,7 +373,7 @@ public class Tree<T> where T : IComparable
     // =========================================================================================
 
     /// <summary>Descends towards a value, emitting a step per comparison. `path` receives the ancestors of the result.</summary>
-    Node? FindWithSteps(T value, List<Node> path)
+    private Node? FindWithSteps(T value, List<Node> path)
     {
         string v   = Fmt(value);
         var    cur = this.Root;
@@ -384,7 +420,7 @@ public class Tree<T> where T : IComparable
     // =========================================================================================
 
     /// <summary>Removes a node whose ancestors are `path`, then rebalances.</summary>
-    void RemoveNode(Node node, List<Node> path)
+    private void RemoveNode(Node node, List<Node> path)
     {
         string v      = V(node);
         var    parent = path.Count > 0 ? path[^1] : null;
@@ -464,6 +500,7 @@ public class Tree<T> where T : IComparable
             s.Left   = node.Left;
             s.Right  = node.Right;
         }
+
         s.Height  = node.Height;                 // inherits the old node's (possibly stale) numbers until retraced
         s.Balance = node.Balance;
         Replace(parent, node, s);
@@ -486,7 +523,7 @@ public class Tree<T> where T : IComparable
     // =========================================================================================
 
     /// <summary>Walks from the changed node up to the root, updating heights and rotating where needed.</summary>
-    void Retrace(List<Node> path)
+    private void Retrace(List<Node> path)
     {
         for (int i = path.Count - 1; i >= 0; --i)
         {
@@ -524,7 +561,7 @@ public class Tree<T> where T : IComparable
     }
 
     /// <summary>Fixes an unbalanced node with one or two rotations. Returns the new root of that subtree.</summary>
-    Node Rebalance(Node node, Node? parent, List<Node> above)
+    private Node Rebalance(Node node, Node? parent, List<Node> above)
     {
         bool leftHeavy = node.Balance > 0;
         var  child     = (leftHeavy ? node.Left : node.Right)!;
@@ -579,22 +616,24 @@ public class Tree<T> where T : IComparable
         return top;
     }
 
-    Node RotateRight(Node node, Node? parent)
+    private Node RotateRight(Node node, Node? parent)
     {
-        var pivot = node.Left!;
+        var pivot   = node.Left!;
         node.Left   = pivot.Right;
         pivot.Right = node;
+
         this.Replace(parent, node, pivot);
         node.UpdateHeight();
         pivot.UpdateHeight();
         return pivot;
     }
 
-    Node RotateLeft(Node node, Node? parent)
+    private Node RotateLeft(Node node, Node? parent)
     {
-        var pivot = node.Right!;
+        var pivot  = node.Right!;
         node.Right = pivot.Left;
         pivot.Left = node;
+
         this.Replace(parent, node, pivot);
         node.UpdateHeight();
         pivot.UpdateHeight();
@@ -602,27 +641,30 @@ public class Tree<T> where T : IComparable
     }
 
     /// <summary>Makes `parent` (or the root, when null) point to `replacement` instead of `old`.</summary>
-    void Replace(Node? parent, Node old, Node? replacement)
+    private void Replace(Node? parent, Node old, Node? replacement)
     {
-        if (parent == null)               this.Root = replacement;
-        else if (parent.Left == old)      parent.Left = replacement;
-        else                              parent.Right = replacement;
+        if (parent == null)
+            this.Root = replacement;
+        else if (parent.Left == old)
+            parent.Left = replacement;
+        else
+            parent.Right = replacement;
     }
 
     // =========================================================================================
     //  Internals: step emission
     // =========================================================================================
 
-    void Emit(string title, string detail, Dictionary<int, Mark> marks)
+    private void Emit(string title, string detail, Dictionary<int, Mark> marks)
     {
         this.Recorder?.Invoke(new Step(this.Snapshot(), title, detail, marks));
     }
 
-    static string Fmt(T value)    => value?.ToString() ?? "null";
-    static string V(Node n)       => Fmt(n.Value);
-    static string Signed(int b)   => b > 0 ? $"+{b}" : b.ToString();
+    private static string Fmt(T value)  => value?.ToString() ?? "null";
+    private static string V(Node n)     => Fmt(n.Value);
+    private static string Signed(int b) => b > 0 ? $"+{b}" : b.ToString();
 
-    static Dictionary<int, Mark> PathMarks(IEnumerable<Node> path)
+    private static Dictionary<int, Mark> PathMarks(IEnumerable<Node> path)
     {
         var d = new Dictionary<int, Mark>();
         foreach (var n in path)
@@ -630,7 +672,7 @@ public class Tree<T> where T : IComparable
         return d;
     }
 
-    static Dictionary<int, Mark> Marks(IEnumerable<Node>? path, params (Node Node, Mark Mark)[] marks)
+    private static Dictionary<int, Mark> Marks(IEnumerable<Node>? path, params (Node Node, Mark Mark)[] marks)
     {
         var d = path == null ? new Dictionary<int, Mark>() : PathMarks(path);
         foreach (var (n, m) in marks)

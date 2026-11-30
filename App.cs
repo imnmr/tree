@@ -31,12 +31,12 @@ public sealed class App
 
     static readonly Example[] Examples =
     {
-        new("Right rotation  (30 20 10)",       new[] { 30, 20, 10 },          "A straight line to the left. One right rotation fixes it."),
-        new("Left rotation  (10 20 30)",        new[] { 10, 20, 30 },          "A straight line to the right. One left rotation fixes it."),
-        new("Left-right case  (30 10 20)",      new[] { 30, 10, 20 },          "A zig-zag needs two rotations."),
-        new("Right-left case  (10 30 20)",      new[] { 10, 30, 20 },          "The mirror image of the left-right case."),
-        new("Ascending 1..15",                  Enumerable.Range(1, 15).ToArray(), "Sorted input is the worst case for a plain BST. Watch the AVL tree stay balanced."),
-        new("Delete that needs a rotation",     new[] { 20, 10, 30, 5 },       "Now try deleting 30: the tree becomes unbalanced at 20."),
+        new("Right rotation  (30 20 10)",       new[] { 30, 20, 10 },                 "A straight line to the left. One right rotation fixes it."),
+        new("Left rotation  (10 20 30)",        new[] { 10, 20, 30 },                 "A straight line to the right. One left rotation fixes it."),
+        new("Left-right case  (30 10 20)",      new[] { 30, 10, 20 },                 "A zig-zag needs two rotations."),
+        new("Right-left case  (10 30 20)",      new[] { 10, 30, 20 },                 "The mirror image of the left-right case."),
+        new("Ascending 1..15",                  Enumerable.Range(1, 15).ToArray(),    "Sorted input is the worst case for a plain BST. Watch the AVL tree stay balanced."),
+        new("Delete that needs a rotation",     new[] { 20, 10, 30, 5 },              "Now try deleting 30: the tree becomes unbalanced at 20."),
         new("Delete a node with two children",  new[] { 50, 30, 70, 20, 40, 60, 80 }, "Now try deleting 50 (the root) to see the in-order successor."),
     };
 
@@ -47,14 +47,14 @@ public sealed class App
     Step? shownStep;
     bool  scrollToCurrent = true;
 
-    string valueText    = "";
-    string newValueText = "";
-    string status       = "";
-    bool   statusIsError;
-    bool   focusValue   = true;
-    bool   focusNewValue;
-    int    randomCount  = 15;
-    int    contextValue;
+    string valueText     = "";
+    string newValueText  = "";
+    string status        = "";
+    bool   statusIsError = false;
+    bool   focusValue    = true;
+    bool   focusNewValue = false;
+    int    randomCount   = 15;
+    int    contextValue  = 0;
 
     bool  playing;
     float playTimer;
@@ -163,8 +163,10 @@ public sealed class App
         // Pressing play on the last step: continue into the next operation, or replay this one.
         if (this.pauseAtOperationEnd && this.timeline.IsLastStepOfOperation)
         {
-            if (this.timeline.AtEnd) this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex);
-            else                     this.timeline.StepForward();
+            if (this.timeline.AtEnd)
+                this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex);
+            else
+                this.timeline.StepForward();
         }
         else if (this.timeline.AtEnd)
         {
@@ -188,18 +190,43 @@ public sealed class App
 
         static bool Pressed(KeyboardKey k) => Raylib.IsKeyPressed(k) || Raylib.IsKeyPressedRepeat(k);
 
-        if (Pressed(KeyboardKey.Right))    this.StepForward();
-        if (Pressed(KeyboardKey.Left))     this.StepBack();
-        if (Raylib.IsKeyPressed(KeyboardKey.Space)) this.TogglePlay();
-        if (Raylib.IsKeyPressed(KeyboardKey.Home))  this.GoToOperationStart();
-        if (Raylib.IsKeyPressed(KeyboardKey.End))   this.GoToOperationEnd();
-        if (Raylib.IsKeyPressed(KeyboardKey.PageUp))   { this.Pause(); this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex - 1); }
-        if (Raylib.IsKeyPressed(KeyboardKey.PageDown)) { this.Pause(); this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex + 1); }
-        if (Raylib.IsKeyPressed(KeyboardKey.F))        this.view.FitNow();
-        if (Raylib.IsKeyPressed(KeyboardKey.Escape))   this.view.SelectedId = -1;
+        if (Pressed(KeyboardKey.Right))
+            this.StepForward();
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Delete) && this.view.SelectedId >= 0
-            && this.timeline.Current.Tree.TryGet(this.view.SelectedId, out var n))
+        if (Pressed(KeyboardKey.Left))
+            this.StepBack();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Space))
+            this.TogglePlay();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Home))
+            this.GoToOperationStart();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.End))
+            this.GoToOperationEnd();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.PageUp))
+        {
+            this.Pause();
+            this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex - 1);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.PageDown))
+        {
+            this.Pause();
+            this.timeline.JumpToOperation(this.timeline.CurrentOperationIndex + 1);
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.F))
+            this.view.FitNow();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+            this.view.SelectedId = -1;
+
+        if (
+            Raylib.IsKeyPressed(KeyboardKey.Delete) && this.view.SelectedId >= 0
+            && this.timeline.Current.Tree.TryGet(this.view.SelectedId, out var n)
+        )
         {
             this.valueText = n.Label;
             this.DoDelete();
@@ -212,8 +239,10 @@ public sealed class App
 
     void StartOperation(string name, Action<Tree<int>> action, bool bulk = false)
     {
-        if (bulk) this.timeline.RunBulk(name, action);
-        else      this.timeline.Run(name, action);
+        if (bulk)
+            this.timeline.RunBulk(name, action);
+        else
+            this.timeline.Run(name, action);
 
         this.scrollToCurrent = true;
         this.playTimer       = 0;
@@ -252,7 +281,8 @@ public sealed class App
 
     void DoInsert()
     {
-        if (!this.TryParseValues(out var values)) return;
+        if (!this.TryParseValues(out var values))
+            return;
         this.StartOperation(Describe("Insert", values), t => { foreach (var x in values) t.Add(x); }, values.Count > BulkThreshold);
         this.valueText = "";
         this.focusValue = true;
@@ -260,7 +290,8 @@ public sealed class App
 
     void DoDelete()
     {
-        if (!this.TryParseValues(out var values)) return;
+        if (!this.TryParseValues(out var values))
+            return;
         this.StartOperation(Describe("Delete", values), t => { foreach (var x in values) t.Remove(x); }, values.Count > BulkThreshold);
         this.valueText = "";
         this.focusValue = true;
@@ -268,7 +299,8 @@ public sealed class App
 
     void DoSearch()
     {
-        if (!this.TryParseValues(out var values)) return;
+        if (!this.TryParseValues(out var values))
+            return;
         this.StartOperation(Describe("Search", values), t => { foreach (var x in values) t.Search(x); }, false);
     }
 
@@ -343,8 +375,10 @@ public sealed class App
             this.view.SelectedId = -1;
         }
 
-        if (this.view.RightClickedId >= 0 && this.timeline.Current.Tree.TryGet(this.view.RightClickedId, out var r)
-            && int.TryParse(r.Label, out this.contextValue))
+        if (
+            this.view.RightClickedId >= 0 && this.timeline.Current.Tree.TryGet(this.view.RightClickedId, out var r)
+            && int.TryParse(r.Label, out this.contextValue)
+        )
         {
             ImGui.OpenPopup("node_context");
         }
@@ -402,36 +436,52 @@ public sealed class App
         Section("Edit the tree");
         ImGui.Text("Value(s)  - separate several with spaces");
         ImGui.SetNextItemWidth(-1);
-        if (this.focusValue) { ImGui.SetKeyboardFocusHere(); this.focusValue = false; }
+        if (this.focusValue)
+        {
+            ImGui.SetKeyboardFocusHere();
+            this.focusValue = false;
+        }
         if (ImGui.InputTextWithHint("##value", "e.g.  42   or   10 20 30", ref this.valueText, 128, ImGuiInputTextFlags.EnterReturnsTrue))
         {
             this.DoInsert();
             this.focusValue = true;
         }
 
-        bool hasValue = this.valueText.Trim().Length > 0;
-        float spacing = ImGui.GetStyle().ItemSpacing.X;
-        float bw      = (ImGui.GetContentRegionAvail().X - 2 * spacing) / 3;
+        bool  hasValue = this.valueText.Trim().Length > 0;
+        float spacing  = ImGui.GetStyle().ItemSpacing.X;
+        float bw       = (ImGui.GetContentRegionAvail().X - 2 * spacing) / 3;
 
         ImGui.BeginDisabled(!hasValue);
-        if (ImGui.Button("Insert", new Vector2(bw, 30))) this.DoInsert();
+        if (ImGui.Button("Insert", new Vector2(bw, 30)))
+            this.DoInsert();
         Tip("Add the value(s). Press Enter in the box as a shortcut.");
         ImGui.SameLine();
-        if (ImGui.Button("Delete", new Vector2(bw, 30))) this.DoDelete();
+
+        if (ImGui.Button("Delete", new Vector2(bw, 30)))
+            this.DoDelete();
         Tip("Remove the value(s) and rebalance.");
         ImGui.SameLine();
-        if (ImGui.Button("Search", new Vector2(bw, 30))) this.DoSearch();
+
+        if (ImGui.Button("Search", new Vector2(bw, 30)))
+            this.DoSearch();
         Tip("Show how the value is found (or not found).");
         ImGui.EndDisabled();
 
         ImGui.Spacing();
         ImGui.Text("Change the value above into:");
+
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 84);
-        if (this.focusNewValue) { ImGui.SetKeyboardFocusHere(); this.focusNewValue = false; }
+        if (this.focusNewValue)
+        {
+            ImGui.SetKeyboardFocusHere();
+            this.focusNewValue = false;
+        }
+
         bool enterNew = ImGui.InputTextWithHint("##newvalue", "new value", ref this.newValueText, 32, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.SameLine();
         ImGui.BeginDisabled(!hasValue || this.newValueText.Trim().Length == 0);
-        if (ImGui.Button("Modify", new Vector2(-1, 0)) || (enterNew && hasValue)) this.DoModify();
+        if (ImGui.Button("Modify", new Vector2(-1, 0)) || (enterNew && hasValue))
+            this.DoModify();
         Tip("Edits in place if the order stays valid, otherwise deletes and re-inserts.");
         ImGui.EndDisabled();
 
@@ -447,7 +497,8 @@ public sealed class App
         Section("Quick tools");
         ImGui.SetNextItemWidth(-1);
         ImGui.SliderInt("##random", ref this.randomCount, 1, 100, "%d random values");
-        if (ImGui.Button("Insert random values", new Vector2(-1, 26))) this.DoRandom();
+        if (ImGui.Button("Insert random values", new Vector2(-1, 26)))
+            this.DoRandom();
         Tip($"Up to {BulkThreshold} values record every step; more only record the result.");
 
         ImGui.Spacing();
@@ -462,19 +513,33 @@ public sealed class App
 
         ImGui.Spacing();
         float half = (ImGui.GetContentRegionAvail().X - spacing) / 2;
-        if (ImGui.Button("Clear tree", new Vector2(half, 26)))      this.DoClear();
+        if (ImGui.Button("Clear tree", new Vector2(half, 26)))
+            this.DoClear();
+
         ImGui.SameLine();
-        if (ImGui.Button("Forget history", new Vector2(half, 26)))  { this.timeline.ResetHistory(); this.playing = false; this.scrollToCurrent = true; }
+        if (ImGui.Button("Forget history", new Vector2(half, 26)))
+        {
+            this.timeline.ResetHistory();
+            this.playing = false;
+            this.scrollToCurrent = true;
+        }
         Tip("Keep the tree, but delete all recorded steps (frees memory).");
 
         // ---- traversals ---------------------------------------------------------------------
         Section("Traversals");
-        if (ImGui.Button("In-order", new Vector2(half, 26)))     this.DoTraverse(Tree<int>.Traversal.InOrder, "In-order");
+        if (ImGui.Button("In-order", new Vector2(half, 26)))
+            this.DoTraverse(Tree<int>.Traversal.InOrder, "In-order");
+
         ImGui.SameLine();
-        if (ImGui.Button("Pre-order", new Vector2(half, 26)))    this.DoTraverse(Tree<int>.Traversal.PreOrder, "Pre-order");
-        if (ImGui.Button("Post-order", new Vector2(half, 26)))   this.DoTraverse(Tree<int>.Traversal.PostOrder, "Post-order");
+        if (ImGui.Button("Pre-order", new Vector2(half, 26)))
+            this.DoTraverse(Tree<int>.Traversal.PreOrder, "Pre-order");
+
+        if (ImGui.Button("Post-order", new Vector2(half, 26)))
+            this.DoTraverse(Tree<int>.Traversal.PostOrder, "Post-order");
+
         ImGui.SameLine();
-        if (ImGui.Button("Level-order", new Vector2(half, 26)))  this.DoTraverse(Tree<int>.Traversal.LevelOrder, "Level-order");
+        if (ImGui.Button("Level-order", new Vector2(half, 26)))
+            this.DoTraverse(Tree<int>.Traversal.LevelOrder, "Level-order");
 
         // ---- options ------------------------------------------------------------------------
         Section("Options");
@@ -485,20 +550,11 @@ public sealed class App
         ImGui.Checkbox("Show heights", ref this.showHeights);
         ImGui.Checkbox("Show balance factors", ref this.showBalances);
         bool fit = this.view.AutoFit;
-        if (ImGui.Checkbox("Auto-fit view", ref fit)) this.view.AutoFit = fit;
+        if (ImGui.Checkbox("Auto-fit view", ref fit))
+            this.view.AutoFit = fit;
         Tip("The camera follows the tree. Panning or zooming with the mouse turns this off.");
 
         // ---- help ---------------------------------------------------------------------------
-        if (ImGui.CollapsingHeader("What is an AVL tree?"))
-        {
-            ImGui.TextWrapped(
-                "A binary search tree that keeps itself balanced. For every node, the heights of its left and right subtrees " +
-                "differ by at most 1 (the balance factor is -1, 0 or +1). When an insert or delete breaks this, one or two " +
-                "rotations restore it, so searching always takes O(log n) time.");
-            ImGui.Spacing();
-            ImGui.TextWrapped("A missing child counts as height -1, so a leaf has height 0.");
-        }
-
         if (ImGui.CollapsingHeader("Controls"))
         {
             ImGui.BulletText("Left / Right: step back / forward");
@@ -589,30 +645,35 @@ public sealed class App
         var   size    = new Vector2(bw, 32);
 
         ImGui.BeginDisabled(this.timeline.AtStart && this.timeline.IsFirstStepOfOperation);
-        if (ImGui.Button("|<  Start", size)) this.GoToOperationStart();
+        if (ImGui.Button("|<  Start", size))
+            this.GoToOperationStart();
         Tip("Jump to the start of this operation (again: the previous one).  Home");
         ImGui.EndDisabled();
 
         ImGui.SameLine();
         ImGui.BeginDisabled(this.timeline.AtStart);
-        if (ImGui.Button("<  Back", size)) this.StepBack();
+        if (ImGui.Button("<  Back", size))
+            this.StepBack();
         Tip("One step back.  Left arrow");
         ImGui.EndDisabled();
 
         ImGui.SameLine();
         string playLabel = this.playing ? "Pause" : (this.timeline.AtEnd && this.timeline.IsLastStepOfOperation ? "Replay" : "Play");
-        if (ImGui.Button(playLabel, size)) this.TogglePlay();
+        if (ImGui.Button(playLabel, size))
+            this.TogglePlay();
         Tip("Automatically step through the operation.  Space");
 
         ImGui.SameLine();
         ImGui.BeginDisabled(this.timeline.AtEnd);
-        if (ImGui.Button("Next  >", size)) this.StepForward();
+        if (ImGui.Button("Next  >", size))
+            this.StepForward();
         Tip("One step forward.  Right arrow");
         ImGui.EndDisabled();
 
         ImGui.SameLine();
         ImGui.BeginDisabled(this.timeline.AtEnd && this.timeline.IsLastStepOfOperation);
-        if (ImGui.Button("End  >|", size)) this.GoToOperationEnd();
+        if (ImGui.Button("End  >|", size))
+            this.GoToOperationEnd();
         Tip("Skip to the result of this operation.  End");
         ImGui.EndDisabled();
 
@@ -669,7 +730,8 @@ public sealed class App
 
         foreach (var path in candidates)
         {
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path))
+                continue;
 
             var font = Raylib.LoadFontEx(path, 48, null!, 0);
             if (Raylib.IsFontValid(font))

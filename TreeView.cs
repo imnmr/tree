@@ -1,57 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
 
-public static class Theme
-{
-    public static readonly Color Background = new(17, 20, 29, 255);
-    public static readonly Color Grid       = new(255, 255, 255, 16);
-    public static readonly Color Text       = new(236, 240, 250, 255);
-    public static readonly Color TextDim    = new(140, 150, 175, 255);
-    public static readonly Color Edge       = new(96, 108, 138, 255);
-    public static readonly Color EdgeHi     = new(170, 200, 255, 255);
-
-    static Vector4 Rgb(int r, int g, int b) => new(r, g, b, 255);
-
-    /// <summary>Fill colour (0-255 per channel) used for each kind of highlight.</summary>
-    public static Vector4 Fill(Mark m) => m switch
-    {
-        Mark.Path       => Rgb( 58,  98, 168),
-        Mark.Current    => Rgb(245, 200,  66),
-        Mark.Found      => Rgb( 84, 200, 120),
-        Mark.New        => Rgb( 84, 200, 120),
-        Mark.Doomed     => Rgb(226,  84,  84),
-        Mark.Successor  => Rgb(176, 112, 236),
-        Mark.Unbalanced => Rgb(232,  76,  76),
-        Mark.Rotate     => Rgb(246, 148,  56),
-        Mark.Updated    => Rgb( 62, 190, 222),
-        Mark.Visited    => Rgb( 96, 150, 112),
-        _               => Rgb( 62,  72,  98),
-    };
-
-    public static readonly (Mark Mark, string Label)[] Legend =
-    {
-        (Mark.None,       "Normal node"),
-        (Mark.Path,       "On the path"),
-        (Mark.Current,    "Being compared"),
-        (Mark.Found,      "Found / new node"),
-        (Mark.Updated,    "Height & balance recalculated"),
-        (Mark.Unbalanced, "Unbalanced"),
-        (Mark.Rotate,     "Rotating"),
-        (Mark.Doomed,     "To be removed"),
-        (Mark.Successor,  "In-order successor"),
-        (Mark.Visited,    "Visited (traversal)"),
-    };
-
-    public static Color ToColor(Vector4 c, float alpha = 1f)
-        => new((int)Math.Clamp(c.X, 0, 255), (int)Math.Clamp(c.Y, 0, 255), (int)Math.Clamp(c.Z, 0, 255), (int)Math.Clamp(c.W * alpha, 0, 255));
-
-    public static Color TextOn(Vector4 fill, float alpha = 1f)
-    {
-        float lum = 0.299f * fill.X + 0.587f * fill.Y + 0.114f * fill.Z;
-        return lum > 140 ? new Color(22, 26, 38, (int)(255 * alpha)) : new Color(246, 248, 255, (int)(255 * alpha));
-    }
-}
-
 /// <summary>
 /// Draws a Timeline step and animates between steps.
 ///
@@ -60,50 +9,61 @@ public static class Theme
 /// you can step forward, backward, scrub or jump at any moment and it never glitches, because it
 /// always continues from wherever things currently are.
 /// </summary>
-public sealed class TreeView
+public class TreeView
 {
     public const float Radius = 24f;
 
-    sealed class NodeVis
+    private class NodeVis
     {
-        public Vector2 Pos, Target;
-        public float   Alpha, AlphaTarget = 1, Scale = 0.2f, ScaleTarget = 1;
-        public Vector4 Fill, FillTarget;
+        public Vector2 Pos;
+        public Vector2 Target;
+        public float   Alpha;
+        public float   AlphaTarget = 1;
+        public float   Scale       = 0.2f;
+        public float   ScaleTarget = 1;
+        public Vector4 Fill;
+        public Vector4 FillTarget;
         public Mark    Mark;
         public string  Label = "";
-        public int     Height, Balance;
+        public int     Height;
+        public int     Balance;
     }
 
-    sealed class EdgeVis { public float Alpha, AlphaTarget = 1; public bool Highlight; }
+    private class EdgeVis
+    {
+        public float Alpha;
+        public float AlphaTarget = 1;
+        public bool  Highlight;
+    }
 
-    readonly Dictionary<int, NodeVis>         nodes = new();
-    readonly Dictionary<(int, int), EdgeVis>  edges = new();   // (parent id, child id)
+    private readonly Dictionary<int, NodeVis>         nodes = new();
+    private readonly Dictionary<(int, int), EdgeVis>  edges = new();   // (parent id, child id)
 
-    Camera2D cam = new() { Zoom = 1f };
-    Step?       step;
-    TreeLayout? layout;
+    private Camera2D    cam = new() { Zoom = 1f };
+    private Step?       step;
+    private TreeLayout? layout;
 
     // ----- settings & state the UI reads/writes ------------------------------------------------
     public Font      Font;
     public Rectangle Canvas;                 // area of the window that is NOT covered by panels
-    public bool      AutoFit        = true;  // camera follows the tree until the user pans/zooms
-    public bool      Animate        = true;
-    public float     Speed          = 1f;
-    public bool      ShowHeights    = true;
-    public bool      ShowBalances   = true;
-    public int       SelectedId     = -1;
-    public int       HoverId        = -1;
-    public string    Caption        = "";
-    public string    SubCaption     = "";
+    public bool      AutoFit      = true;    // camera follows the tree until the user pans/zooms
+    public bool      Animate      = true;
+    public float     Speed        = 1f;
+    public bool      ShowHeights  = true;
+    public bool      ShowBalances = true;
+    public int       SelectedId   = -1;
+    public int       HoverId      = -1;
+    public string    Caption      = "";
+    public string    SubCaption   = "";
 
     // ----- one-shot input events, consumed by the App each frame -------------------------------
     public int  ClickedId      = -1;         // node left-clicked this frame
-    public bool ClickedEmpty;                // left-click on empty canvas
+    public bool ClickedEmpty   = false;      // left-click on empty canvas
     public int  RightClickedId = -1;         // node right-clicked this frame
 
-    bool    dragging;
-    float   dragDistance;
-    int     dragButton;
+    private bool  dragging;
+    private float dragDistance;
+    private int   dragButton;
 
     // =========================================================================================
     //  Step changes
@@ -142,7 +102,8 @@ public sealed class TreeView
         // Nodes that are not part of this step shrink and fade away where they were.
         foreach (var (id, v) in this.nodes)
         {
-            if (live.Contains(id)) continue;
+            if (live.Contains(id))
+                continue;
             v.AlphaTarget = 0;
             v.ScaleTarget = 0.5f;
             v.FillTarget  = Theme.Fill(Mark.Doomed);
@@ -151,14 +112,17 @@ public sealed class TreeView
         var liveEdges = new HashSet<(int, int)>();
         foreach (var n in newStep.Tree.Nodes)
         {
-            if (n.Left  >= 0) liveEdges.Add((n.Id, n.Left));
-            if (n.Right >= 0) liveEdges.Add((n.Id, n.Right));
+            if (n.Left  >= 0)
+                liveEdges.Add((n.Id, n.Left));
+            if (n.Right >= 0)
+                liveEdges.Add((n.Id, n.Right));
         }
 
         foreach (var e in liveEdges)
         {
             if (!this.edges.TryGetValue(e, out var ev))
                 this.edges[e] = ev = new EdgeVis { Alpha = 0 };
+
             ev.AlphaTarget = 1;
             ev.Highlight   = newStep.Marks.ContainsKey(e.Item1) && newStep.Marks.ContainsKey(e.Item2);
         }
@@ -187,22 +151,36 @@ public sealed class TreeView
             v.Fill  += (v.FillTarget - v.Fill) * color;
 
             if (v.AlphaTarget == 0 && v.Alpha < 0.01f)
-                (dead ??= new()).Add(id);
+            {
+                if (dead == null)
+                    dead = new();
+                dead.Add(id);
+            }
         }
+
         if (dead != null)
+        {
             foreach (var id in dead)
                 this.nodes.Remove(id);
+        }
 
         List<(int, int)>? deadEdges = null;
         foreach (var (key, e) in this.edges)
         {
             e.Alpha += (e.AlphaTarget - e.Alpha) * move;
             if ((e.AlphaTarget == 0 && e.Alpha < 0.01f) || !this.nodes.ContainsKey(key.Item1) || !this.nodes.ContainsKey(key.Item2))
-                (deadEdges ??= new()).Add(key);
+            {
+                if (deadEdges == null)
+                    deadEdges = new();
+                deadEdges.Add(key);
+            }
         }
+
         if (deadEdges != null)
+        {
             foreach (var key in deadEdges)
                 this.edges.Remove(key);
+        }
 
         this.UpdateCamera(dt);
     }
@@ -215,12 +193,14 @@ public sealed class TreeView
             return;
 
         const float margin = 70f;
+
         var   size   = this.layout.Max - this.layout.Min + new Vector2(2 * margin + 2 * Radius, 2 * margin + 2 * Radius + 40);
+        var   center = (this.layout.Min + this.layout.Max) / 2 + new Vector2(0, 14);
         float zoom   = MathF.Min(this.Canvas.Width / size.X, this.Canvas.Height / size.Y);
         zoom         = Math.Clamp(zoom, 0.12f, 1.1f);
-        var   center = (this.layout.Min + this.layout.Max) / 2 + new Vector2(0, 14);
 
         float k = this.Animate ? 1 - MathF.Exp(-5f * dt) : 1f;
+
         this.cam.Zoom   += (zoom - this.cam.Zoom) * k;
         this.cam.Target += (center - this.cam.Target) * k;
     }
@@ -233,7 +213,7 @@ public sealed class TreeView
 
     public void HandleInput(bool mouseBlockedByUi)
     {
-        this.ClickedId = this.RightClickedId = -1;
+        this.ClickedId    = this.RightClickedId = -1;
         this.ClickedEmpty = false;
 
         var  mouse    = Raylib.GetMousePosition();
@@ -248,9 +228,10 @@ public sealed class TreeView
             if (wheel != 0)
             {
                 this.AutoFit = false;
-                var before = Raylib.GetScreenToWorld2D(mouse, this.cam);
-                this.cam.Zoom = Math.Clamp(this.cam.Zoom * (1 + wheel * 0.12f), 0.08f, 4f);
-                var after = Raylib.GetScreenToWorld2D(mouse, this.cam);
+
+                var before       = Raylib.GetScreenToWorld2D(mouse, this.cam);
+                this.cam.Zoom    = Math.Clamp(this.cam.Zoom * (1 + wheel * 0.12f), 0.08f, 4f);
+                var after        = Raylib.GetScreenToWorld2D(mouse, this.cam);
                 this.cam.Target += before - after;       // keep the point under the cursor fixed
             }
 
@@ -273,8 +254,10 @@ public sealed class TreeView
                 this.dragging = false;
                 if (this.dragButton == 0 && this.dragDistance < 5 && inCanvas)
                 {
-                    if (this.HoverId >= 0) this.ClickedId = this.HoverId;
-                    else                   this.ClickedEmpty = true;
+                    if (this.HoverId >= 0)
+                        this.ClickedId = this.HoverId;
+                    else
+                        this.ClickedEmpty = true;
                 }
             }
             else
@@ -292,13 +275,20 @@ public sealed class TreeView
 
     int PickNode(Vector2 world)
     {
-        int   best = -1;
+        int   best     = -1;
         float bestDist = float.MaxValue;
+
         foreach (var (id, v) in this.nodes)
         {
-            if (v.AlphaTarget <= 0) continue;
+            if (v.AlphaTarget <= 0)
+                continue;
+
             float d = Vector2.Distance(world, v.Pos);
-            if (d <= Radius + 4 && d < bestDist) { best = id; bestDist = d; }
+            if (d <= Radius + 4 && d < bestDist)
+            {
+                best = id;
+                bestDist = d;
+            }
         }
         return best;
     }
@@ -330,7 +320,7 @@ public sealed class TreeView
         Raylib.EndScissorMode();
     }
 
-    void DrawGrid()
+    private void DrawGrid()
     {
         float spacing = 64f;
         while (spacing * this.cam.Zoom < 22f) spacing *= 2;
@@ -340,11 +330,13 @@ public sealed class TreeView
 
         float r = 1.6f / this.cam.Zoom;
         for (float x = MathF.Floor(tl.X / spacing) * spacing; x <= br.X; x += spacing)
+        {
             for (float y = MathF.Floor(tl.Y / spacing) * spacing; y <= br.Y; y += spacing)
                 Raylib.DrawCircleV(new Vector2(x, y), r, Theme.Grid);
+        }
     }
 
-    void DrawEdges()
+    private void DrawEdges()
     {
         foreach (var (key, e) in this.edges)
         {
@@ -352,11 +344,13 @@ public sealed class TreeView
                 continue;
 
             float alpha = e.Alpha * MathF.Min(a.Alpha, b.Alpha);
-            if (alpha < 0.02f) continue;
+            if (alpha < 0.02f)
+                continue;
 
             var delta = b.Pos - a.Pos;
             float len = delta.Length();
-            if (len < 1) continue;
+            if (len < 1)
+                continue;
             var dir = delta / len;
 
             var from = a.Pos + dir * (Radius * a.Scale);
@@ -365,19 +359,29 @@ public sealed class TreeView
         }
     }
 
-    void DrawNodes()
+    private void DrawNodes()
     {
         float time = (float)Raylib.GetTime();
 
         // Fading-out nodes go underneath the live ones.
-        foreach (var (id, v) in this.nodes) if (v.AlphaTarget == 0) this.DrawNode(id, v, time);
-        foreach (var (id, v) in this.nodes) if (v.AlphaTarget != 0) this.DrawNode(id, v, time);
+        foreach (var (id, v) in this.nodes)
+        {
+            if (v.AlphaTarget == 0)
+                this.DrawNode(id, v, time);
+        }
+
+        foreach (var (id, v) in this.nodes)
+        {
+            if (v.AlphaTarget != 0)
+                this.DrawNode(id, v, time);
+        }
     }
 
-    void DrawNode(int id, NodeVis v, float time)
+    private void DrawNode(int id, NodeVis v, float time)
     {
         float r = Radius * v.Scale;
-        if (r < 1f || v.Alpha < 0.02f) return;
+        if (r < 1f || v.Alpha < 0.02f)
+            return;
 
         var fill   = Theme.ToColor(v.Fill, v.Alpha);
         var border = Theme.ToColor(v.Fill * 1.35f + new Vector4(0, 0, 0, 0), v.Alpha);
@@ -405,7 +409,8 @@ public sealed class TreeView
         float fontSize = 22f;
         float width    = this.Measure(v.Label, fontSize).X;
         float maxWidth = r * 1.7f;
-        if (width > maxWidth) fontSize *= maxWidth / width;
+        if (width > maxWidth)
+            fontSize *= maxWidth / width;
         this.TextCentered(v.Label, v.Pos, fontSize * v.Scale, Theme.TextOn(v.Fill, v.Alpha));
 
         if (v.Scale < 0.6f || v.AlphaTarget == 0)
@@ -423,36 +428,49 @@ public sealed class TreeView
         // balance factor pill (below)
         if (this.ShowBalances)
         {
-            int ab = Math.Abs(v.Balance);
-            var pill = ab == 0 ? new Vector4(70, 170, 110, 255) : ab == 1 ? new Vector4(214, 176, 64, 255) : new Vector4(228, 72, 72, 255);
+            int ab      = Math.Abs(v.Balance);
+            var pill    = ab == 0 ? new Vector4(70, 170, 110, 255) : ab == 1 ? new Vector4(214, 176, 64, 255) : new Vector4(228, 72, 72, 255);
             string text = v.Balance > 0 ? $"+{v.Balance}" : v.Balance.ToString();
-            var rect = new Rectangle(v.Pos.X - 17, v.Pos.Y + r + 6, 34, 18);
+            var rect    = new Rectangle(v.Pos.X - 17, v.Pos.Y + r + 6, 34, 18);
+
             Raylib.DrawRectangleRounded(rect, 0.6f, 8, Theme.ToColor(pill, v.Alpha));
             this.TextCentered(text, new Vector2(rect.X + rect.Width / 2, rect.Y + rect.Height / 2), 14f, Theme.TextOn(pill, v.Alpha));
         }
     }
 
-    void DrawCaption()
+    private void DrawCaption()
     {
-        if (this.Caption.Length == 0) return;
+        if (this.Caption.Length == 0)
+            return;
+
         float cx = this.Canvas.X + this.Canvas.Width / 2;
         this.TextCentered(this.Caption, new Vector2(cx, this.Canvas.Y + 30), 26, Theme.Text);
         if (this.SubCaption.Length > 0)
             this.TextCentered(this.SubCaption, new Vector2(cx, this.Canvas.Y + 56), 16, Theme.TextDim);
     }
 
-    void DrawLegend()
+    private void DrawLegend()
     {
-        const float size = 15f, chip = 12f, gap = 18f;
+        const float size = 15f;
+        const float chip = 12f;
+        const float gap  = 18f;
+
         float maxW = this.Canvas.Width - 28;
 
         // lay entries out left-to-right, wrapping into rows
-        var placed = new List<(Mark Mark, string Label, float X, int Row)>();
-        float x = 0; int row = 0;
+        var   placed = new List<(Mark Mark, string Label, float X, int Row)>();
+        float x      = 0;
+        int   row    = 0;
+
         foreach (var (mark, label) in Theme.Legend)
         {
             float w = chip + 6 + this.Measure(label, size).X;
-            if (x > 0 && x + w > maxW) { x = 0; row++; }
+            if (x > 0 && x + w > maxW)
+            {
+                x = 0;
+                row++;
+            }
+
             placed.Add((mark, label, x, row));
             x += w + gap;
         }
@@ -471,8 +489,8 @@ public sealed class TreeView
 
         if (this.ShowHeights || this.ShowBalances)
         {
-            string hint = (this.ShowHeights ? "Top-right badge = height.  " : "") +
-                          (this.ShowBalances ? "Pill below = balance (left height - right height); must stay between -1 and +1." : "");
+            string hint = (this.ShowHeights ? "Top-right badge = height.  " : "")
+                + (this.ShowBalances ? "Pill below = balance (left height - right height); must stay between -1 and +1." : "");
             var hs = this.Measure(hint, 14);
             Raylib.DrawTextEx(this.Font, hint, new Vector2(x0, MathF.Round(y0 - hs.Y - 8)), 14, 1, new Color(110, 120, 146, 255));
         }
@@ -480,11 +498,12 @@ public sealed class TreeView
 
     // ----- text helpers --------------------------------------------------------------------------
 
-    Vector2 Measure(string text, float size) => Raylib.MeasureTextEx(this.Font, text, size, 1);
+    private Vector2 Measure(string text, float size) => Raylib.MeasureTextEx(this.Font, text, size, 1);
 
-    void TextCentered(string text, Vector2 center, float size, Color color)
+    private void TextCentered(string text, Vector2 center, float size, Color color)
     {
-        if (size < 1) return;
+        if (size < 1)
+            return;
         var m = this.Measure(text, size);
         Raylib.DrawTextEx(this.Font, text, new Vector2(MathF.Round(center.X - m.X / 2), MathF.Round(center.Y - m.Y / 2)), size, 1, color);
     }
