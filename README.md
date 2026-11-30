@@ -4,7 +4,7 @@ AVL tree visualisation slopware "written" in C#.
 
 ## Building
 
-To build this program, you need to have the .NET 10.0 software development kit,
+To build this program, you must have the .NET 10.0 software development kit,
 You can obtain the .NET 10.0 SDK from the [official website](https://dotnet.microsoft.com/en-us/download)
 or from Visual Studio Installer program if you have it in your computer.
 
