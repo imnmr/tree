@@ -6,42 +6,31 @@ public static class Program
     [STAThread]
     public static void Main()
     {
-        // var tree = new Tree<int>();
-        // tree.Add(6);
-        // tree.Add(4);
-        // tree.Add(8);
-        // tree.Add(2);
-        // tree.Add(1);
-        // tree.Add(7);
+        Raylib.SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint);
+        Raylib.InitWindow(1440, 810, "AVL Tree Visualiser");
+        Raylib.SetWindowMinSize(1100, 640);
+        Raylib.SetExitKey(KeyboardKey.Null);
 
-        // void Print(Tree<int>.Node? node, int level = 0) {
-        //     if (node == null)
-        //         return;
-
-        //     for (var i = 0; i < level; ++i)
-        //         Console.Write("    ");
-        //     Console.WriteLine(node.Value);
-
-        //     Print(node.Left, level + 1);
-        //     Print(node.Right, level + 1);
-        // }
-
-        Raylib.InitWindow(1440, 810, "Tree");
         Raygui.Setup(true);
+
+        var app = new App();
 
         while (!Raylib.WindowShouldClose()) {
             Raylib.BeginDrawing();
-            Raylib.ClearBackground(Color.Black);
+            Raylib.ClearBackground(Theme.Background);
 
             Raygui.Begin();
 
-            ImGui.Text("Hello, world!");
+            // The app builds the ImGui panels and draws the tree with raylib in the same frame.
+            // ImGui is only rendered by Raygui.End(), so it ends up on top of the tree.
+            app.Frame(Raylib.GetFrameTime());
 
             Raygui.End();
 
             Raylib.EndDrawing();
         }
 
+        app.Unload();
         Raygui.Shutdown();
         Raylib.CloseWindow();
     }
