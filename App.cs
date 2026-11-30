@@ -6,7 +6,7 @@ using Raylib_cs;
 /// Glue between the Timeline (what happened), the TreeView (how it is drawn) and the ImGui panels
 /// (how the user controls it).
 /// </summary>
-public sealed class App
+public class App
 {
     // ----- layout ---------------------------------------------------------------------------
     const float LeftW   = 330;

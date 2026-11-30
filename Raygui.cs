@@ -584,15 +584,19 @@ public static class Raygui
 
         var data = ImGui.GetDrawData();
 
-        for (int l = 0; l < data.CmdListsCount; l++)
+        for (int l = 0; l < data.CmdListsCount; ++l)
         {
             ImDrawListPtr commandList = data.CmdLists[l];
-
-            for (int cmdIndex = 0; cmdIndex < commandList.CmdBuffer.Size; cmdIndex++)
+            for (int cmdIndex = 0; cmdIndex < commandList.CmdBuffer.Size; ++cmdIndex)
             {
                 var cmd = commandList.CmdBuffer[cmdIndex];
 
-                EnableScissor(cmd.ClipRect.X - data.DisplayPos.X, cmd.ClipRect.Y - data.DisplayPos.Y, cmd.ClipRect.Z - (cmd.ClipRect.X - data.DisplayPos.X), cmd.ClipRect.W - (cmd.ClipRect.Y - data.DisplayPos.Y));
+                EnableScissor(
+                    cmd.ClipRect.X - data.DisplayPos.X,
+                    cmd.ClipRect.Y - data.DisplayPos.Y,
+                    cmd.ClipRect.Z - (cmd.ClipRect.X - data.DisplayPos.X),
+                    cmd.ClipRect.W - (cmd.ClipRect.Y - data.DisplayPos.Y));
+
                 if (cmd.UserCallback != IntPtr.Zero)
                 {
                     Callback cb = Marshal.GetDelegateForFunctionPointer<Callback>(cmd.UserCallback);

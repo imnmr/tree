@@ -6,7 +6,7 @@ using System.Numerics;
 /// y = depth. Because x only depends on the in-order rank, a rotation changes very few positions,
 /// which makes the animations easy to follow.
 /// </summary>
-public sealed class TreeLayout
+public class TreeLayout
 {
     public const float HSpacing = 64f;
     public const float VSpacing = 96f;
@@ -33,7 +33,10 @@ public sealed class TreeLayout
                 layout.Parent[id] = parent;
 
             Walk(n.Left, depth + 1, id);
-            layout.Pos[id] = new Vector2(column++ * HSpacing, depth * VSpacing);
+
+            layout.Pos[id] = new Vector2(column * HSpacing, depth * VSpacing);
+            column += 1;
+
             Walk(n.Right, depth + 1, id);
         }
 

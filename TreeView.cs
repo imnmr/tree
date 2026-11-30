@@ -468,7 +468,7 @@ public class TreeView
             if (x > 0 && x + w > maxW)
             {
                 x = 0;
-                row++;
+                row += 1;
             }
 
             placed.Add((mark, label, x, row));

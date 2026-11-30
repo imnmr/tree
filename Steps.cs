@@ -23,7 +23,7 @@ public enum Mark
 
 public readonly record struct NodeSnapshot(int Id, string Label, int Height, int Balance, int Left, int Right);
 
-public sealed class TreeSnapshot
+public class TreeSnapshot
 {
     public int Root { get; }
     public IReadOnlyList<NodeSnapshot> Nodes { get; }
@@ -62,7 +62,7 @@ public sealed class TreeSnapshot
     }
 }
 
-public sealed class Step(TreeSnapshot tree, string title, string detail, IReadOnlyDictionary<int, Mark> marks)
+public class Step(TreeSnapshot tree, string title, string detail, IReadOnlyDictionary<int, Mark> marks)
 {
     public TreeSnapshot Tree   = tree;
     public string       Title  = title;
@@ -72,7 +72,7 @@ public sealed class Step(TreeSnapshot tree, string title, string detail, IReadOn
     public int          OpId;           // which Operation this step belongs to
 }
 
-public sealed class Operation(int id, string name)
+public class Operation(int id, string name)
 {
     public int    Id    = id;
     public string Name  = name;
@@ -85,7 +85,7 @@ public sealed class Operation(int id, string name)
 /// The recorded history of everything the user did, plus the "playhead" (Index).
 /// The live tree always sits at the END of the timeline; the playhead only decides what is shown.
 /// </summary>
-public sealed class Timeline
+public class Timeline
 {
     /// <summary>
     /// Each step is a full snapshot, so memory grows with (steps x tree size). The oldest operations are
@@ -105,21 +105,25 @@ public sealed class Timeline
 
     // ----- queries --------------------------------------------------------------------------
 
-    public Step Current                => this.Steps[this.Index];
-    public bool AtStart                => this.Index == 0;
-    public bool AtEnd                  => this.Index == this.Steps.Count - 1;
-    public int  CurrentOperationIndex  => this.OperationIndexOf(this.Index);
-    public Operation CurrentOperation  => this.Operations[this.CurrentOperationIndex];
-    public bool IsFirstStepOfOperation => this.Index == this.CurrentOperation.First;
-    public bool IsLastStepOfOperation  => this.Index == this.CurrentOperation.Last;
+    public Step      Current                => this.Steps[this.Index];
+    public bool      AtStart                => this.Index == 0;
+    public bool      AtEnd                  => this.Index == this.Steps.Count - 1;
+    public int       CurrentOperationIndex  => this.OperationIndexOf(this.Index);
+    public Operation CurrentOperation       => this.Operations[this.CurrentOperationIndex];
+    public bool      IsFirstStepOfOperation => this.Index == this.CurrentOperation.First;
+    public bool      IsLastStepOfOperation  => this.Index == this.CurrentOperation.Last;
 
     public int OperationIndexOf(int stepIndex)
     {
-        int lo = 0, hi = this.Operations.Count - 1;
+        int lo = 0;
+        int hi = this.Operations.Count - 1;
         while (lo < hi)
         {
             int mid = (lo + hi + 1) / 2;
-            if (this.Operations[mid].First <= stepIndex) lo = mid; else hi = mid - 1;
+            if (this.Operations[mid].First <= stepIndex)
+                lo = mid;
+            else
+                hi = mid - 1;
         }
         return lo;
     }
@@ -132,10 +136,13 @@ public sealed class Timeline
         this.Steps.Clear();
         this.Operations.Clear();
 
-        var op = new Operation(this.nextOpId++, "Start") { First = 0, Count = 1 };
+        var op = new Operation(this.nextOpId, "Start") { First = 0, Count = 1 };
+        this.nextOpId += 1;
+
         var detail = this.Tree.Count == 0
             ? "The tree is empty. Type a value on the left and press Insert to begin."
             : $"The tree currently holds {this.Tree.Count} values.";
+
         this.Steps.Add(new Step(this.Tree.Snapshot(), "Start", detail, new Dictionary<int, Mark>()) { OpId = op.Id });
         this.Operations.Add(op);
         this.Index = 0;
@@ -149,7 +156,8 @@ public sealed class Timeline
 
     void Record(string name, Action<Tree<int>> action, bool silent)
     {
-        var op = new Operation(this.nextOpId++, name) { First = this.Steps.Count };
+        var op = new Operation(this.nextOpId, name) { First = this.Steps.Count };
+        this.nextOpId += 1;
 
         if (silent)
         {
@@ -162,9 +170,20 @@ public sealed class Timeline
         }
         else
         {
-            this.Tree.Recorder = s => { s.OpId = op.Id; this.Steps.Add(s); };
-            try { action(this.Tree); }
-            finally { this.Tree.Recorder = null; }
+            this.Tree.Recorder = s =>
+            {
+                s.OpId = op.Id;
+                this.Steps.Add(s);
+            };
+
+            try
+            {
+                action(this.Tree);
+            }
+            finally
+            {
+                this.Tree.Recorder = null;
+            }
 
             if (this.Steps.Count == op.First)
                 this.Steps.Add(new Step(this.Tree.Snapshot(), name, "Nothing happened.", new Dictionary<int, Mark>()) { OpId = op.Id });
@@ -182,10 +201,13 @@ public sealed class Timeline
         foreach (var st in this.Steps)
             nodes += st.Tree.Count;
 
-        int dropSteps = 0, dropOps = 0;
+        int dropSteps = 0;
+        int dropOps   = 0;
         while ((this.Steps.Count - dropSteps > MaxSteps || nodes > MaxSnapshotNodes) && dropOps < this.Operations.Count - 1)
         {
-            var op = this.Operations[dropOps++];
+            var op = this.Operations[dropOps];
+            dropOps += 1;
+
             for (int i = op.First; i <= op.Last; ++i)
                 nodes -= this.Steps[i].Tree.Count;
             dropSteps += op.Count;
@@ -204,8 +226,23 @@ public sealed class Timeline
 
     public void Seek(int index) => this.Index = Math.Clamp(index, 0, this.Steps.Count - 1);
 
-    public bool StepForward() { if (this.AtEnd)   return false; ++this.Index; return true; }
-    public bool StepBack()    { if (this.AtStart) return false; --this.Index; return true; }
+    public bool StepForward()
+    {
+        if (this.AtEnd)
+            return false;
+
+        this.Index += 1;
+        return true;
+    }
+
+    public bool StepBack()
+    {
+        if (this.AtStart)
+            return false;
+
+        this.Index -= 1;
+        return true;
+    }
 
     public void JumpToOperation(int opIndex)
         => this.Index = this.Operations[Math.Clamp(opIndex, 0, this.Operations.Count - 1)].First;
@@ -214,15 +251,19 @@ public sealed class Timeline
     public void GoToOperationStart()
     {
         int oi = this.CurrentOperationIndex;
-        if (this.Index > this.Operations[oi].First) this.Index = this.Operations[oi].First;
-        else if (oi > 0)                            this.Index = this.Operations[oi - 1].First;
+        if (this.Index > this.Operations[oi].First)
+            this.Index = this.Operations[oi].First;
+        else if (oi > 0)
+            this.Index = this.Operations[oi - 1].First;
     }
 
     /// <summary>Go to the result of this operation, or of the next one if already there.</summary>
     public void GoToOperationEnd()
     {
         int oi = this.CurrentOperationIndex;
-        if (this.Index < this.Operations[oi].Last)           this.Index = this.Operations[oi].Last;
-        else if (oi < this.Operations.Count - 1)             this.Index = this.Operations[oi + 1].Last;
+        if (this.Index < this.Operations[oi].Last)
+            this.Index = this.Operations[oi].Last;
+        else if (oi < this.Operations.Count - 1)
+            this.Index = this.Operations[oi + 1].Last;
     }
 }

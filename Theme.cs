@@ -47,8 +47,7 @@ public static class Theme
             (int)Math.Clamp(c.X, 0, 255),
             (int)Math.Clamp(c.Y, 0, 255),
             (int)Math.Clamp(c.Z, 0, 255),
-            (int)Math.Clamp(c.W * alpha, 0, 255)
-        );
+            (int)Math.Clamp(c.W * alpha, 0, 255));
 
     public static Color TextOn(Vector4 fill, float alpha = 1f)
     {
