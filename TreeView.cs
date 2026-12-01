@@ -126,9 +126,12 @@ public class TreeView
             ev.AlphaTarget = 1;
             ev.Highlight   = newStep.Marks.ContainsKey(e.Item1) && newStep.Marks.ContainsKey(e.Item2);
         }
+
         foreach (var (key, ev) in this.edges)
+        {
             if (!liveEdges.Contains(key))
                 ev.AlphaTarget = 0;
+        }
     }
 
     // =========================================================================================
@@ -309,9 +312,11 @@ public class TreeView
 
         if (this.nodes.Count == 0)
         {
-            this.TextCentered("The tree is empty", new Vector2(this.Canvas.X + this.Canvas.Width / 2, this.Canvas.Y + this.Canvas.Height / 2 - 14), 28, Theme.Text);
+            var canvasCenter = new Vector2(this.Canvas.X + this.Canvas.Width / 2, this.Canvas.Y + this.Canvas.Height / 2);
+
+            this.TextCentered("The tree is empty", new Vector2(canvasCenter.X, canvasCenter.Y - 14), 28, Theme.Text);
             this.TextCentered("Type a value on the left and press Insert - or pick an example.",
-                new Vector2(this.Canvas.X + this.Canvas.Width / 2, this.Canvas.Y + this.Canvas.Height / 2 + 20), 17, Theme.TextDim);
+                new Vector2(canvasCenter.X, canvasCenter.Y + 20), 17, Theme.TextDim);
         }
 
         this.DrawCaption();
@@ -486,14 +491,6 @@ public class TreeView
             var textSize = this.Measure(label, size);
             Raylib.DrawTextEx(this.Font, label, new Vector2(MathF.Round(x0 + px + chip + 6), MathF.Round(cy - textSize.Y / 2)), size, 1, Theme.TextDim);
         }
-
-        if (this.ShowHeights || this.ShowBalances)
-        {
-            string hint = (this.ShowHeights ? "Top-right badge = height.  " : "")
-                + (this.ShowBalances ? "Pill below = balance (left height - right height); must stay between -1 and +1." : "");
-            var hs = this.Measure(hint, 14);
-            Raylib.DrawTextEx(this.Font, hint, new Vector2(x0, MathF.Round(y0 - hs.Y - 8)), 14, 1, new Color(110, 120, 146, 255));
-        }
     }
 
     // ----- text helpers --------------------------------------------------------------------------
@@ -505,7 +502,7 @@ public class TreeView
         if (size < 1)
             return;
         var m = this.Measure(text, size);
-        Raylib.DrawTextEx(this.Font, text, new Vector2(MathF.Round(center.X - m.X / 2), MathF.Round(center.Y - m.Y / 2)), size, 1, color);
+        Raylib.DrawTextEx(this.Font, text, center - m / 2, size, 1, color);
     }
 
     // ----- picking helper for tooltips ------------------------------------------------------------

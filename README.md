@@ -23,7 +23,15 @@ or `Tree.exe` depending on your operating system.
 
 ### Building using Microsoft Visual Studio
 
-TODO
+Navigate to Debug > Start Without Debugging or press `Ctrl + F5` to run the
+program without debug mode.
+
+To build the program into an executable, first select the `Release`
+configuration from the toolbar or through Build > Configuration Manager.
+Next, navigate to Build > Build Solution or press `Ctrl + Shift + B`.
+
+The resulting program should be in `bin/Release/net10.0` under the name
+`Tree.exe`.
 
 ## License
 

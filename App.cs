@@ -9,27 +9,27 @@ using Raylib_cs;
 public class App
 {
     // ----- layout ---------------------------------------------------------------------------
-    const float LeftW   = 330;
-    const float RightW  = 370;
-    const float BottomH = 104;
-    const float Gap     = 10;
+    private const float LeftW   = 330;
+    private const float RightW  = 370;
+    private const float BottomH = 104;
+    private const float Gap     = 10;
 
     // ----- behaviour ------------------------------------------------------------------------
-    const float StepDelay         = 1.15f;   // seconds between steps while auto-playing at 1x
-    const int   BulkThreshold     = 40;      // inserting more values than this only records the result
-    const int   MaxTraversalNodes = 300;     // a traversal records one full snapshot per node
+    private const float StepDelay         = 1.15f;   // seconds between steps while auto-playing at 1x
+    private const int   BulkThreshold     = 40;      // inserting more values than this only records the result
+    private const int   MaxTraversalNodes = 300;     // a traversal records one full snapshot per node
 
     const ImGuiWindowFlags PanelFlags = ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings;
 
-    static readonly Vector4 Accent  = new(0.45f, 0.72f, 1.00f, 1f);
-    static readonly Vector4 Dim     = new(0.60f, 0.65f, 0.76f, 1f);
-    static readonly Vector4 Warn    = new(1.00f, 0.50f, 0.45f, 1f);
-    static readonly Vector4 Good    = new(0.50f, 0.90f, 0.60f, 1f);
-    static readonly Vector4 Title   = new(1.00f, 0.86f, 0.42f, 1f);
+    private static readonly Vector4 Accent  = new(0.45f, 0.72f, 1.00f, 1f);
+    private static readonly Vector4 Dim     = new(0.60f, 0.65f, 0.76f, 1f);
+    private static readonly Vector4 Warn    = new(1.00f, 0.50f, 0.45f, 1f);
+    private static readonly Vector4 Good    = new(0.50f, 0.90f, 0.60f, 1f);
+    private static readonly Vector4 Title   = new(1.00f, 0.86f, 0.42f, 1f);
 
-    record Example(string Name, int[] Values, string Hint);
+    private record Example(string Name, int[] Values, string Hint);
 
-    static readonly Example[] Examples =
+    private static readonly Example[] Examples =
     {
         new("Right rotation  (30 20 10)",       new[] { 30, 20, 10 },                 "A straight line to the left. One right rotation fixes it."),
         new("Left rotation  (10 20 30)",        new[] { 10, 20, 30 },                 "A straight line to the right. One left rotation fixes it."),
@@ -40,31 +40,31 @@ public class App
         new("Delete a node with two children",  new[] { 50, 30, 70, 20, 40, 60, 80 }, "Now try deleting 50 (the root) to see the in-order successor."),
     };
 
-    readonly Timeline timeline = new();
-    readonly TreeView view     = new();
-    readonly bool     ownsFont;
+    private readonly Timeline timeline = new();
+    private readonly TreeView view     = new();
+    private readonly bool     ownsFont;
 
-    Step? shownStep;
-    bool  scrollToCurrent = true;
+    private Step? shownStep;
+    private bool  scrollToCurrent = true;
 
-    string valueText     = "";
-    string newValueText  = "";
-    string status        = "";
-    bool   statusIsError = false;
-    bool   focusValue    = true;
-    bool   focusNewValue = false;
-    int    randomCount   = 15;
-    int    contextValue  = 0;
+    private string valueText     = "";
+    private string newValueText  = "";
+    private string status        = "";
+    private bool   statusIsError = false;
+    private bool   focusValue    = true;
+    private bool   focusNewValue = false;
+    private int    randomCount   = 15;
+    private int    contextValue  = 0;
 
-    bool  playing;
-    float playTimer;
-    float speed = 1f;
+    private bool  playing;
+    private float playTimer;
+    private float speed = 1f;
 
-    bool autoPlayNewOperations = true;
-    bool pauseAtOperationEnd   = true;
-    bool showHeights           = true;
-    bool showBalances          = true;
-    bool animate               = true;
+    private bool autoPlayNewOperations = true;
+    private bool pauseAtOperationEnd   = true;
+    private bool showHeights           = true;
+    private bool showBalances          = true;
+    private bool animate               = true;
 
     public App()
     {
@@ -133,7 +133,7 @@ public class App
     //  Playback
     // =========================================================================================
 
-    void AdvancePlayback(float dt)
+    private void AdvancePlayback(float dt)
     {
         if (!this.playing)
             return;
@@ -152,7 +152,7 @@ public class App
         this.timeline.StepForward();
     }
 
-    void TogglePlay()
+    private void TogglePlay()
     {
         if (this.playing)
         {
@@ -177,13 +177,13 @@ public class App
         this.playTimer = 0;
     }
 
-    void Pause()                { this.playing = false; }
-    void StepForward()          { this.Pause(); this.timeline.StepForward(); }
-    void StepBack()             { this.Pause(); this.timeline.StepBack(); }
-    void GoToOperationStart()   { this.Pause(); this.timeline.GoToOperationStart(); }
-    void GoToOperationEnd()     { this.Pause(); this.timeline.GoToOperationEnd(); }
+    private void Pause()              { this.playing = false; }
+    private void StepForward()        { this.Pause(); this.timeline.StepForward(); }
+    private void StepBack()           { this.Pause(); this.timeline.StepBack(); }
+    private void GoToOperationStart() { this.Pause(); this.timeline.GoToOperationStart(); }
+    private void GoToOperationEnd()   { this.Pause(); this.timeline.GoToOperationEnd(); }
 
-    void HandleShortcuts()
+    private void HandleShortcuts()
     {
         if (ImGui.GetIO().WantTextInput)
             return;
@@ -237,7 +237,7 @@ public class App
     //  Operations
     // =========================================================================================
 
-    void StartOperation(string name, Action<Tree<int>> action, bool bulk = false)
+    private void StartOperation(string name, Action<Tree<int>> action, bool bulk = false)
     {
         if (bulk)
             this.timeline.RunBulk(name, action);
@@ -250,10 +250,10 @@ public class App
         this.SetInfo("");
     }
 
-    void SetError(string text) { this.status = text; this.statusIsError = true; }
-    void SetInfo(string text)  { this.status = text; this.statusIsError = false; }
+    private void SetError(string text) { this.status = text; this.statusIsError = true; }
+    private void SetInfo(string text)  { this.status = text; this.statusIsError = false; }
 
-    bool TryParseValues(out List<int> values)
+    private bool TryParseValues(out List<int> values)
     {
         values = new List<int>();
         foreach (var token in this.valueText.Split(new[] { ' ', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries))
@@ -279,7 +279,7 @@ public class App
             ? $"{verb} {string.Join(", ", values)}"
             : $"{verb} {string.Join(", ", values.Take(5))}, ... ({values.Count} values)";
 
-    void DoInsert()
+    private void DoInsert()
     {
         if (!this.TryParseValues(out var values))
             return;
@@ -288,7 +288,7 @@ public class App
         this.focusValue = true;
     }
 
-    void DoDelete()
+    private void DoDelete()
     {
         if (!this.TryParseValues(out var values))
             return;
@@ -297,14 +297,14 @@ public class App
         this.focusValue = true;
     }
 
-    void DoSearch()
+    private void DoSearch()
     {
         if (!this.TryParseValues(out var values))
             return;
         this.StartOperation(Describe("Search", values), t => { foreach (var x in values) t.Search(x); }, false);
     }
 
-    void DoModify()
+    private void DoModify()
     {
         if (!int.TryParse(this.valueText.Trim(), out int oldValue))
         {
@@ -322,7 +322,7 @@ public class App
         this.view.SelectedId = -1;
     }
 
-    void DoTraverse(Tree<int>.Traversal kind, string name)
+    private void DoTraverse(Tree<int>.Traversal kind, string name)
     {
         if (this.timeline.Tree.Count > MaxTraversalNodes)
         {
@@ -332,7 +332,7 @@ public class App
         this.StartOperation($"{name} traversal", t => t.Traverse(kind));
     }
 
-    void DoRandom()
+    private void DoRandom()
     {
         var rng      = Random.Shared;
         var existing = new HashSet<int>(this.timeline.Tree.InOrder().Select(n => n.Value));
@@ -349,11 +349,11 @@ public class App
         this.StartOperation($"Insert {values.Count} random values", t => { foreach (var x in values) t.Add(x); }, values.Count > BulkThreshold);
     }
 
-    void DoClear() => this.StartOperation("Clear tree", t => t.Clear());
+    private void DoClear() => this.StartOperation("Clear tree", t => t.Clear());
 
-    void LoadExample(Example ex)
+    private void LoadExample(Example ex)
     {
-        this.StartOperation($"Example: {ex.Name.Split("  ")[0]}", t => { t.Clear(); foreach (var x in ex.Values) t.Add(x); }, ex.Values.Length > BulkThreshold);
+        this.StartOperation( $"Example: {ex.Name.Split("  ")[0]}", t => { t.Clear(); foreach (var x in ex.Values) t.Add(x); }, ex.Values.Length > BulkThreshold);
         this.SetInfo(ex.Hint);
         this.view.SelectedId = -1;
     }
@@ -367,8 +367,8 @@ public class App
         if (this.view.ClickedId >= 0 && this.timeline.Current.Tree.TryGet(this.view.ClickedId, out var n))
         {
             this.view.SelectedId = this.view.ClickedId;
-            this.valueText = n.Label;           // clicking a node loads its value so you can Delete / Search / Modify it
-            this.SetInfo($"Selected {n.Label}. Use Delete / Search / Modify on the left, or press Delete.");
+            this.valueText = n.Label;
+            this.SetInfo($"Selected {n.Label}.");
         }
         else if (this.view.ClickedEmpty)
         {
@@ -394,7 +394,7 @@ public class App
         }
     }
 
-    void NodeTooltip()
+    private void NodeTooltip()
     {
         int id = this.view.HoverId;
         if (id < 0 || ImGui.GetIO().WantCaptureMouse || !this.timeline.Current.Tree.TryGet(id, out var n))
@@ -416,14 +416,14 @@ public class App
     //  Panels
     // =========================================================================================
 
-    static void Section(string title)
+    private static void Section(string title)
     {
         ImGui.Spacing();
         ImGui.TextColored(Accent, title);
         ImGui.Separator();
     }
 
-    void LeftPanel(float h)
+    private void LeftPanel(float h)
     {
         ImGui.SetNextWindowPos(new Vector2(Gap, Gap), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(LeftW, h - 2 * Gap), ImGuiCond.Always);
@@ -506,8 +506,10 @@ public class App
         if (ImGui.BeginCombo("##examples", "Load an example..."))
         {
             foreach (var ex in Examples)
+            {
                 if (ImGui.Selectable(ex.Name))
                     this.LoadExample(ex);
+            }
             ImGui.EndCombo();
         }
 
@@ -570,7 +572,7 @@ public class App
         ImGui.End();
     }
 
-    void RightPanel(float w, float h)
+    private void RightPanel(float w, float h)
     {
         ImGui.SetNextWindowPos(new Vector2(w - RightW - Gap, Gap), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(RightW, h - 2 * Gap), ImGuiCond.Always);
@@ -631,7 +633,7 @@ public class App
         ImGui.End();
     }
 
-    void PlaybackBar(float w, float h)
+    private void PlaybackBar(float w, float h)
     {
         float x     = LeftW + 2 * Gap;
         float width = MathF.Max(100, w - LeftW - RightW - 4 * Gap);
@@ -699,7 +701,7 @@ public class App
         ImGui.End();
     }
 
-    static void Tip(string text)
+    private static void Tip(string text)
     {
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(text);
@@ -713,7 +715,7 @@ public class App
     /// Raylib's built-in font is tiny and looks blurry when scaled, so try to load a nicer one.
     /// Drop a "font.ttf" next to the executable to use your own.
     /// </summary>
-    static Font LoadBestFont(out bool owned)
+    private static Font LoadBestFont(out bool owned)
     {
         string[] candidates =
         {

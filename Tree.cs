@@ -113,9 +113,10 @@ public class Tree<T> where T : IComparable
 
                 var m = PathMarks(path);
                 m[node.Id] = Mark.New;
-                this.Emit($"Attach {v}",
-                    $"{v} is now the {side} child of {V(cur)}. The heights and balance factors above it may be out of date, " +
-                    "so we walk back up towards the root and check every ancestor.", m);
+                this.Emit(
+                    $"Attach {v}",
+                    $"{v} is now the {side} child of {V(cur)}. The heights and balance factors above it may be out of date, "
+                    + "so we walk back up towards the root and check every ancestor.", m);
                 break;
             }
 
@@ -182,8 +183,9 @@ public class Tree<T> where T : IComparable
         }
 
         // In-order neighbours of the node being modified.
-        Node? before = null, after = null;
-        bool seen = false;
+        Node? before = null;
+        Node? after  = null;
+        bool  seen   = false;
         foreach (var x in this.InOrder())
         {
             if (ReferenceEquals(x, node))
@@ -209,7 +211,8 @@ public class Tree<T> where T : IComparable
 
         if (fits)
         {
-            this.Emit("The new value fits in place",
+            this.Emit(
+                "The new value fits in place",
                 $"{n} still lies between {neighbours}, the in-order neighbours of {o}. The ordering stays valid, " +
                 "so the node can be edited in place - no restructuring is needed.", Marks(path, (node, Mark.Found)));
 
@@ -218,7 +221,8 @@ public class Tree<T> where T : IComparable
             return true;
         }
 
-        this.Emit("The new value does not fit",
+        this.Emit(
+            "The new value does not fit",
             $"{n} does not lie between {neighbours}, so putting it in {o}'s place would break the ordering. " +
             $"Instead we delete {o} and insert {n} where it belongs.", Marks(path, (node, Mark.Doomed)));
 
@@ -253,15 +257,18 @@ public class Tree<T> where T : IComparable
         switch (kind)
         {
             case Traversal.InOrder:
-                In(this.Root); name = "In-order";
+                In(this.Root);
+                name = "In-order";
                 how = "Left subtree, then the node, then the right subtree. For a search tree this visits the values in sorted order.";
                 break;
             case Traversal.PreOrder:
-                Pre(this.Root); name = "Pre-order";
+                Pre(this.Root);
+                name = "Pre-order";
                 how = "The node first, then its left subtree, then its right subtree.";
                 break;
             case Traversal.PostOrder:
-                Post(this.Root); name = "Post-order";
+                Post(this.Root);
+                name = "Post-order";
                 how = "Left subtree, then right subtree, then the node itself.";
                 break;
             default:
@@ -292,7 +299,9 @@ public class Tree<T> where T : IComparable
         }
 
         var all = new Dictionary<int, Mark>();
-        foreach (var n in order) all[n.Id] = Mark.Visited;
+        foreach (var n in order)
+            all[n.Id] = Mark.Visited;
+
         this.Emit($"{name} complete", "Result: " + string.Join(", ", order.Select(V)), all);
     }
 
@@ -425,13 +434,12 @@ public class Tree<T> where T : IComparable
         string v      = V(node);
         var    parent = path.Count > 0 ? path[^1] : null;
 
-        // ---- no children ----------------------------------------------------------------
-        if (node.Left == null && node.Right == null)
+        if (node.Left == null && node.Right == null) // no children
         {
             this.Emit($"Remove {v}", $"{v} is a leaf (it has no children), so it can simply be cut off.", Marks(path, (node, Mark.Doomed)));
 
             Replace(parent, node, null);
-            this.Count--;
+            this.Count -= 1;
 
             if (parent == null)
             {
@@ -441,81 +449,93 @@ public class Tree<T> where T : IComparable
 
             this.Emit($"{v} removed", $"Now we walk back up from {V(parent)} and fix heights and balance factors.", PathMarks(path));
             this.Retrace(path);
-            return;
         }
-
-        // ---- one child ------------------------------------------------------------------
-        if (node.Left == null || node.Right == null)
+        else if (node.Left == null || node.Right == null) // one child
         {
             var    child = (node.Left ?? node.Right)!;
             string side  = node.Left != null ? "left" : "right";
 
-            this.Emit($"Remove {v}", $"{v} has only a {side} child, {V(child)}. We splice {v} out and let {V(child)} take its place.",
+            this.Emit(
+                $"Remove {v}",
+                $"{v} has only a {side} child, {V(child)}. We splice {v} out and let {V(child)} take its place.",
                 Marks(path, (node, Mark.Doomed), (child, Mark.Current)));
 
             Replace(parent, node, child);
-            this.Count--;
+            this.Count -= 1;
 
-            this.Emit($"{v} removed",
+            this.Emit(
+                $"{v} removed",
                 $"{V(child)} now hangs directly below {(parent == null ? "the top of the tree" : V(parent))}." +
                 (parent == null ? "" : " Now we walk back up and fix heights and balance factors."),
                 Marks(path, (child, Mark.Current)));
 
             if (path.Count > 0)
                 this.Retrace(path);
+
             return;
         }
-
-        // ---- two children: replace with the in-order successor --------------------------
-        this.Emit($"{v} has two children",
-            $"We cannot just cut {v} out. Instead we replace it with its in-order successor: the smallest value in its right subtree. " +
-            "That value is always larger than everything on the left and smaller than everything else on the right.",
-            Marks(path, (node, Mark.Doomed)));
-
-        var chain = new List<Node>();    // right child of `node` ... parent of the successor
-        var s = node.Right!;
-        this.Emit($"Go to the right child {V(s)}", "The successor is the leftmost node of the right subtree. Start at the right child.",
-            Marks(path, (node, Mark.Doomed), (s, Mark.Current)));
-
-        while (s.Left != null)
+        else // two children: replace with the in-order successor
         {
-            chain.Add(s);
-            s = s.Left;
-            this.Emit($"Keep going left: {V(s)}", "Going left always leads to smaller values, so keep going until there is no left child.",
+            this.Emit(
+                $"{v} has two children",
+                $"We cannot just cut {v} out. Instead we replace it with its in-order successor: the smallest value in its right subtree. "
+                + "That value is always larger than everything on the left and smaller than everything else on the right.",
+                Marks(path, (node, Mark.Doomed)));
+
+            var chain = new List<Node>();    // right child of `node` ... parent of the successor
+            var s     = node.Right!;
+        
+            this.Emit(
+                $"Go to the right child {V(s)}",
+                "The successor is the leftmost node of the right subtree. Start at the right child.",
                 Marks(path, (node, Mark.Doomed), (s, Mark.Current)));
+
+            while (s.Left != null)
+            {
+                chain.Add(s);
+                s = s.Left;
+            
+                this.Emit(
+                    $"Keep going left: {V(s)}",
+                    "Going left always leads to smaller values, so keep going until there is no left child.",
+                    Marks(path, (node, Mark.Doomed), (s, Mark.Current)));
+            }
+
+            this.Emit(
+                $"Successor is {V(s)}",
+                $"{V(s)} has no left child, so it is the smallest value larger than {v}.",
+                Marks(path, (node, Mark.Doomed), (s, Mark.Successor)));
+
+            // Re-link the actual successor node into the removed node's place (so it visibly moves).
+            if (chain.Count == 0)
+            {
+                s.Left = node.Left;                  // s was node.Right
+            }
+            else
+            {
+                var sp  = chain[^1];
+                sp.Left = s.Right;                  // successor's right child fills the gap
+                s.Left  = node.Left;
+                s.Right = node.Right;
+            }
+
+            s.Height  = node.Height;                 // inherits the old node's (possibly stale) numbers until retraced
+            s.Balance = node.Balance;
+            Replace(parent, node, s);
+            this.Count -= 1;
+
+            var retrace = new List<Node>(path) { s };
+            retrace.AddRange(chain);
+
+            this.Emit(
+                $"Replace {v} with {V(s)}",
+                $"{V(s)} moves up into the place of {v}, which is gone."
+                + (chain.Count > 0 ? $" Its old right child moves up to fill the gap it left behind." : "")
+                + " Now we walk back up from the lowest changed node and fix heights and balance factors.",
+                Marks(path, (s, Mark.Successor)));
+
+            this.Retrace(retrace);
         }
-
-        this.Emit($"Successor is {V(s)}", $"{V(s)} has no left child, so it is the smallest value larger than {v}.",
-            Marks(path, (node, Mark.Doomed), (s, Mark.Successor)));
-
-        // Re-link the actual successor node into the removed node's place (so it visibly moves).
-        if (chain.Count == 0)
-        {
-            s.Left = node.Left;                  // s was node.Right
-        }
-        else
-        {
-            var sp = chain[^1];
-            sp.Left  = s.Right;                  // successor's right child fills the gap
-            s.Left   = node.Left;
-            s.Right  = node.Right;
-        }
-
-        s.Height  = node.Height;                 // inherits the old node's (possibly stale) numbers until retraced
-        s.Balance = node.Balance;
-        Replace(parent, node, s);
-        this.Count--;
-
-        var retrace = new List<Node>(path) { s };
-        retrace.AddRange(chain);
-
-        this.Emit($"Replace {v} with {V(s)}",
-            $"{V(s)} moves up into the place of {v}, which is gone." +
-            (chain.Count > 0 ? $" Its old right child moves up to fill the gap it left behind." : "") +
-            " Now we walk back up from the lowest changed node and fix heights and balance factors.",
-            Marks(path, (s, Mark.Successor)));
-
-        this.Retrace(retrace);
     }
 
     // =========================================================================================
@@ -549,7 +569,8 @@ public class Tree<T> where T : IComparable
             // If this subtree is as tall as it was before the operation, nothing above can change.
             if (i > 0 && top.Height == oldHeight)
             {
-                this.Emit("Nothing more to fix",
+                this.Emit(
+                    "Nothing more to fix",
                     $"The subtree rooted at {V(top)} has the same height as before ({oldHeight}), " +
                     "so none of its ancestors are affected. We can stop early.",
                     Marks(above, (top, Mark.Updated)));
@@ -579,12 +600,13 @@ public class Tree<T> where T : IComparable
             m[grand.Id] = Mark.Rotate;
         }
 
-        string why = $"{V(node)} has balance {Signed(node.Balance)}: its {heavy} subtree is two levels taller than the other side. " +
-                     $"Its {heavy} child {V(child)} has balance {Signed(child.Balance)}, so this is the {kind} case. ";
+        string why =
+            $"{V(node)} has balance {Signed(node.Balance)}: its {heavy} subtree is two levels taller than the other side. "
+            + $"Its {heavy} child {V(child)} has balance {Signed(child.Balance)}, so this is the {kind} case. ";
         string fix = zigzag
             ? $"The extra height is on the inside, so a single rotation would not help. First rotate {opp} around {V(child)}, then rotate {dir} around {V(node)}."
-            : $"One {dir} rotation around {V(node)} fixes it." +
-              (child.Balance == 0 ? " (A balance of 0 on the child can only happen after a deletion; a single rotation still works.)" : "");
+            : $"One {dir} rotation around {V(node)} fixes it."
+                + (child.Balance == 0 ? " (A balance of 0 on the child can only happen after a deletion; a single rotation still works.)" : "");
         this.Emit($"{V(node)} is unbalanced ({kind} case)", why + fix, m);
 
         Node top;
@@ -592,24 +614,27 @@ public class Tree<T> where T : IComparable
         {
             var g = leftHeavy ? RotateLeft(child, node) : RotateRight(child, node);   // re-attaches under `node`
             node.UpdateHeight();
-            this.Emit($"Rotate {opp} around {V(child)}",
+            this.Emit(
+                $"Rotate {opp} around {V(child)}",
                 $"{V(g)} moves up above {V(child)}. The zig-zag has become a straight line: the simple {(leftHeavy ? "Left-Left" : "Right-Right")} case.",
                 Marks(above, (node, Mark.Unbalanced), (g, Mark.Rotate), (child, Mark.Rotate)));
 
             top = leftHeavy ? RotateRight(node, parent) : RotateLeft(node, parent);
-            this.Emit($"Rotate {dir} around {V(node)}",
-                $"{V(top)} moves up to the top of this subtree, with {V(child)} and {V(node)} as its children. " +
-                $"Balance of {V(top)} is now {Signed(top.Balance)}, balance of {V(node)} is {Signed(node.Balance)}, balance of {V(child)} is {Signed(child.Balance)}.",
+            this.Emit(
+                $"Rotate {dir} around {V(node)}",
+                $"{V(top)} moves up to the top of this subtree, with {V(child)} and {V(node)} as its children. "
+                + $"Balance of {V(top)} is now {Signed(top.Balance)}, balance of {V(node)} is {Signed(node.Balance)}, balance of {V(child)} is {Signed(child.Balance)}.",
                 Marks(above, (top, Mark.Rotate), (node, Mark.Rotate), (child, Mark.Rotate)));
         }
         else
         {
             top = leftHeavy ? RotateRight(node, parent) : RotateLeft(node, parent);
             string inner = leftHeavy ? "right" : "left";
-            this.Emit($"Rotate {dir} around {V(node)}",
-                $"{V(top)} moves up and {V(node)} becomes its {dir} child. " +
-                $"{V(top)}'s old {inner} subtree is handed over to {V(node)}. " +
-                $"Balance of {V(top)} is now {Signed(top.Balance)}, balance of {V(node)} is {Signed(node.Balance)}.",
+            this.Emit(
+                $"Rotate {dir} around {V(node)}",
+                $"{V(top)} moves up and {V(node)} becomes its {dir} child. "
+                + $"{V(top)}'s old {inner} subtree is handed over to {V(node)}. "
+                + $"Balance of {V(top)} is now {Signed(top.Balance)}, balance of {V(node)} is {Signed(node.Balance)}.",
                 Marks(above, (top, Mark.Rotate), (node, Mark.Rotate)));
         }
 
